@@ -1,98 +1,308 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import DateTimePicker, {
+  type DateTimePickerEvent,
+} from '@react-native-community/datetimepicker';
+import React, { useMemo, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { Card, LabeledInput, PrimaryButton, usePalette } from '@/components/ui/form-primitives';
+import { IconSymbol } from '@/components/ui/icon-symbol';
+import { SkiBackground } from '@/components/ui/ski-background';
+import { useAuth } from '@/context/auth-context';
+import { ApiError, createRaceApi } from '@/lib/api';
+import {
+  calculatePercentBack,
+  formatDateYYYYMMDD,
+  formatTime,
+  parseDateLocal,
+} from '@/lib/race-utils';
 
-export default function HomeScreen() {
+export default function RaceInputScreen() {
+  const palette = usePalette();
+  const { token } = useAuth();
+
+  const [raceName, setRaceName] = useState('');
+  const [raceDate, setRaceDate] = useState(() => formatDateYYYYMMDD(new Date()));
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [raceDistance, setRaceDistance] = useState('');
+  const [userRaceTime, setUserRaceTime] = useState('');
+  const [firstPlaceTime, setFirstPlaceTime] = useState('');
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const previewPercentBack = useMemo(
+    () => calculatePercentBack(userRaceTime, firstPlaceTime),
+    [userRaceTime, firstPlaceTime]
+  );
+
+  const pickerDate = useMemo(() => parseDateLocal(raceDate) ?? new Date(), [raceDate]);
+
+  const handleDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    if (Platform.OS === 'android') {
+      setShowDatePicker(false);
+    }
+    if (event.type === 'set' && selectedDate) {
+      setRaceDate(formatDateYYYYMMDD(selectedDate));
+    }
+  };
+
+  const handleSubmit = async () => {
+    setError('');
+    setSuccess('');
+
+    if (!raceName.trim()) {
+      setError('Please enter a race name.');
+      return;
+    }
+
+    if (!raceDate.trim() || !parseDateLocal(raceDate)) {
+      setError('Please enter a valid race date (YYYY-MM-DD).');
+      return;
+    }
+
+    const parsedDistance = Number.parseFloat(raceDistance);
+    if (Number.isNaN(parsedDistance) || parsedDistance <= 0) {
+      setError('Please enter a valid race distance in km.');
+      return;
+    }
+
+    const calculatedPercentBack = calculatePercentBack(userRaceTime, firstPlaceTime);
+    if (calculatedPercentBack === null) {
+      setError('Please enter valid race times (MM:SS or HH:MM:SS).');
+      return;
+    }
+
+    if (!token) {
+      setError('You must be signed in to add a race.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await createRaceApi(token, {
+        raceName: raceName.trim(),
+        raceDate: raceDate.trim(),
+        raceDistance: parsedDistance,
+        percentBack: calculatedPercentBack,
+      });
+
+      setSuccess('Race created successfully!');
+      setRaceName('');
+      setRaceDate(formatDateYYYYMMDD(new Date()));
+      setRaceDistance('');
+      setUserRaceTime('');
+      setFirstPlaceTime('');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 0) {
+        setError(err.message);
+      } else {
+        setError('Failed to create race');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <SkiBackground>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled">
+          <Card>
+          <Text style={[styles.heading, { color: palette.text }]}>Add New Race</Text>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+          <LabeledInput
+            label="Race Name"
+            value={raceName}
+            onChangeText={(value) => {
+              setRaceName(value);
+              if (success) setSuccess('');
+            }}
+            placeholder="e.g. Birkie Skate"
+            returnKeyType="next"
+          />
+
+          {Platform.OS === 'web' ? (
+            <LabeledInput
+              label="Race Date"
+              value={raceDate}
+              onChangeText={setRaceDate}
+              placeholder="YYYY-MM-DD"
+            />
+          ) : (
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.label, { color: palette.text }]}>Race Date</Text>
+              <Pressable
+                onPress={() => setShowDatePicker((prev) => !prev)}
+                style={[
+                  styles.dateButton,
+                  {
+                    backgroundColor: palette.inputBackground,
+                    borderColor: palette.border,
+                  },
+                ]}>
+                <Text style={[styles.dateText, { color: palette.text }]}>{raceDate}</Text>
+                <IconSymbol name="calendar" size={18} color={palette.mutedText} />
+              </Pressable>
+
+              {showDatePicker ? (
+                <View style={styles.pickerContainer}>
+                  <DateTimePicker
+                    value={pickerDate}
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    onChange={handleDateChange}
+                  />
+                  {Platform.OS === 'ios' ? (
+                    <Pressable
+                      onPress={() => setShowDatePicker(false)}
+                      style={styles.doneButton}>
+                      <Text style={[styles.doneButtonText, { color: palette.primary }]}>Done</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
+          )}
+
+          <LabeledInput
+            label="Race Distance (km)"
+            value={raceDistance}
+            onChangeText={setRaceDistance}
+            placeholder="e.g. 50"
+            keyboardType="decimal-pad"
+          />
+
+          <LabeledInput
+            label="Your Race Time (MM:SS or HH:MM:SS)"
+            value={userRaceTime}
+            onChangeText={(value) => setUserRaceTime(formatTime(value))}
+            placeholder="e.g. 2:45:12"
+            keyboardType="number-pad"
+          />
+
+          <LabeledInput
+            label="First Place Finisher Time (MM:SS or HH:MM:SS)"
+            value={firstPlaceTime}
+            onChangeText={(value) => setFirstPlaceTime(formatTime(value))}
+            placeholder="e.g. 2:05:30"
+            keyboardType="number-pad"
+          />
+
+          {previewPercentBack !== null ? (
+            <View
+              style={[
+                styles.previewBox,
+                {
+                  backgroundColor: palette.background,
+                  borderColor: palette.border,
+                },
+              ]}>
+              <Text style={[styles.previewLabel, { color: palette.mutedText }]}>
+                Calculated Percent Back
+              </Text>
+              <Text style={[styles.previewValue, { color: palette.primary }]}>
+                {previewPercentBack.toFixed(2)}%
+              </Text>
+            </View>
+          ) : null}
+
+          {error ? (
+            <Text style={[styles.feedbackText, { color: palette.danger }]}>{error}</Text>
+          ) : null}
+          {success ? (
+            <Text style={[styles.feedbackText, { color: palette.success }]}>{success}</Text>
+          ) : null}
+
+          <View style={styles.submitWrapper}>
+            <PrimaryButton title="Add Race" onPress={handleSubmit} loading={submitting} />
+          </View>
+          </Card>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SkiBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  flex: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 32,
+  },
+  heading: {
+    fontSize: 22,
+    fontWeight: '700',
+    marginBottom: 16,
+  },
+  fieldGroup: {
+    marginBottom: 14,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  dateButton: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  dateText: {
+    fontSize: 16,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  pickerContainer: {
+    marginTop: 8,
+  },
+  doneButton: {
+    alignSelf: 'flex-end',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  doneButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  previewBox: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  previewLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  previewValue: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  feedbackText: {
+    fontSize: 14,
+    marginBottom: 10,
+  },
+  submitWrapper: {
+    marginTop: 6,
   },
 });

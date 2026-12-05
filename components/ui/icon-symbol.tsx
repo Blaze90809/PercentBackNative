@@ -1,12 +1,12 @@
 // Fallback for using MaterialIcons on Android and web.
 
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { SymbolWeight, SymbolViewProps } from 'expo-symbols';
+import { SymbolViewProps, SymbolWeight } from 'expo-symbols';
 import { ComponentProps } from 'react';
-import { OpaqueColorValue, type StyleProp, type TextStyle } from 'react-native';
+import { type ColorValue, type StyleProp, type TextStyle } from 'react-native';
 
-type IconMapping = Record<SymbolViewProps['name'], ComponentProps<typeof MaterialIcons>['name']>;
-type IconSymbolName = keyof typeof MAPPING;
+type SFSymbolName = Extract<SymbolViewProps['name'], string>;
+type MaterialIconName = ComponentProps<typeof MaterialIcons>['name'];
 
 /**
  * Add your SF Symbols to Material Icons mappings here.
@@ -17,8 +17,22 @@ const MAPPING = {
   'house.fill': 'home',
   'paperplane.fill': 'send',
   'chevron.left.forwardslash.chevron.right': 'code',
+  'chevron.left': 'chevron-left',
   'chevron.right': 'chevron-right',
-} as IconMapping;
+  'chevron.down': 'keyboard-arrow-down',
+  'plus.circle.fill': 'add-circle',
+  'list.bullet': 'format-list-bulleted',
+  'chart.xyaxis.line': 'show-chart',
+  'rectangle.portrait.and.arrow.right': 'logout',
+  trash: 'delete-outline',
+  magnifyingglass: 'search',
+  calendar: 'calendar-today',
+  'arrow.up': 'arrow-upward',
+  'arrow.down': 'arrow-downward',
+  'xmark.circle.fill': 'cancel',
+} as const satisfies Partial<Record<SFSymbolName, MaterialIconName>>;
+
+export type IconSymbolName = keyof typeof MAPPING;
 
 /**
  * An icon component that uses native SF Symbols on iOS, and Material Icons on Android and web.
@@ -33,9 +47,10 @@ export function IconSymbol({
 }: {
   name: IconSymbolName;
   size?: number;
-  color: string | OpaqueColorValue;
+  color: ColorValue;
   style?: StyleProp<TextStyle>;
   weight?: SymbolWeight;
 }) {
-  return <MaterialIcons color={color} size={size} name={MAPPING[name]} style={style} />;
+  const resolvedColor = typeof color === 'number' ? undefined : (color ?? undefined);
+  return <MaterialIcons color={resolvedColor} size={size} name={MAPPING[name]} style={style} />;
 }
