@@ -1,4 +1,5 @@
 import { Link } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -13,7 +14,7 @@ import {
 import { Card, LabeledInput, PrimaryButton, usePalette } from '@/components/ui/form-primitives';
 import { SkiBackground } from '@/components/ui/ski-background';
 import { useAuth } from '@/context/auth-context';
-import { ApiError } from '@/lib/api';
+import { ApiError, PRIVACY_POLICY_URL } from '@/lib/api';
 
 export default function LoginScreen() {
   const palette = usePalette();
@@ -101,6 +102,15 @@ export default function LoginScreen() {
               </Pressable>
             </Link>
           </View>
+
+          <Pressable
+            onPress={() => void WebBrowser.openBrowserAsync(PRIVACY_POLICY_URL)}
+            hitSlop={8}
+            style={styles.privacyLinkWrapper}>
+            <Text style={[styles.privacyLinkText, { color: palette.mutedText }]}>
+              Privacy Policy
+            </Text>
+          </Pressable>
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -148,5 +158,13 @@ const styles = StyleSheet.create({
   linkText: {
     fontSize: 14,
     fontWeight: '500',
+  },
+  privacyLinkWrapper: {
+    marginTop: 14,
+    alignItems: 'center',
+  },
+  privacyLinkText: {
+    fontSize: 12,
+    textDecorationLine: 'underline',
   },
 });

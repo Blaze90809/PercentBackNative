@@ -25,6 +25,16 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={Boolean(token)}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="account"
+          options={{
+            headerShown: true,
+            title: 'Account',
+            presentation: 'modal',
+            headerStyle: { backgroundColor: palette.surface },
+            headerTintColor: palette.text,
+          }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!token}>
         <Stack.Screen name="(auth)" />

@@ -4,6 +4,8 @@ export const API_BASE_URL = (
   process.env.EXPO_PUBLIC_API_URL || 'https://nordicracetrack.com'
 ).replace(/\/+$/, '');
 
+export const PRIVACY_POLICY_URL = `${API_BASE_URL}/privacy`;
+
 export class ApiError extends Error {
   status: number;
 
@@ -119,5 +121,14 @@ export async function deleteRaceApi(token: string, id: string): Promise<void> {
   await request(`/api/races/delete/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     token,
+  });
+}
+
+export async function deleteAccountApi(token: string, password: string): Promise<void> {
+  await request('/api/account/delete', {
+    method: 'POST',
+    token,
+    body: { password },
+    notifyOnUnauthorized: false,
   });
 }

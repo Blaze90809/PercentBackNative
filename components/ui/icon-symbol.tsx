@@ -24,6 +24,8 @@ const MAPPING = {
   'list.bullet': 'format-list-bulleted',
   'chart.xyaxis.line': 'show-chart',
   'rectangle.portrait.and.arrow.right': 'logout',
+  'person.crop.circle': 'account-circle',
+  'doc.text': 'description',
   trash: 'delete-outline',
   magnifyingglass: 'search',
   calendar: 'calendar-today',
