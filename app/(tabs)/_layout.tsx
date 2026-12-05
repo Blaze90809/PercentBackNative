@@ -1,30 +1,16 @@
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
 import React from 'react';
-import { Alert, Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
-import { useAuth } from '@/context/auth-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme() ?? 'light';
   const palette = Colors[colorScheme];
-  const { signOut } = useAuth();
-
-  const handleLogoutPress = () => {
-    Alert.alert('Logout', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Logout',
-        style: 'destructive',
-        onPress: () => {
-          void signOut();
-        },
-      },
-    ]);
-  };
+  const router = useRouter();
 
   return (
     <Tabs
@@ -43,15 +29,11 @@ export default function TabLayout() {
         headerTitle: 'Percent Back',
         headerRight: () => (
           <Pressable
-            onPress={handleLogoutPress}
+            onPress={() => router.push('/account')}
             hitSlop={8}
-            style={({ pressed }) => [styles.logoutButton, { opacity: pressed ? 0.6 : 1 }]}>
-            <IconSymbol
-              size={18}
-              name="rectangle.portrait.and.arrow.right"
-              color={palette.primary}
-            />
-            <Text style={[styles.logoutText, { color: palette.primary }]}>Logout</Text>
+            style={({ pressed }) => [styles.headerAction, { opacity: pressed ? 0.6 : 1 }]}>
+            <IconSymbol size={20} name="person.crop.circle" color={palette.primary} />
+            <Text style={[styles.headerActionText, { color: palette.primary }]}>Account</Text>
           </Pressable>
         ),
         tabBarButton: HapticTab,
@@ -86,13 +68,13 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
-  logoutButton: {
+  headerAction: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     marginRight: 14,
   },
-  logoutText: {
+  headerActionText: {
     fontSize: 15,
     fontWeight: '600',
   },
