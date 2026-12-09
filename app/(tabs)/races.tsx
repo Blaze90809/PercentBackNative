@@ -1,23 +1,36 @@
+import DateTimePicker, {
+  type DateTimePickerEvent,
+} from '@react-native-community/datetimepicker';
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 
-import { Card, PrimaryButton, usePalette } from '@/components/ui/form-primitives';
+import { Card, LabeledInput, PrimaryButton, usePalette } from '@/components/ui/form-primitives';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { SkiBackground } from '@/components/ui/ski-background';
 import { useAuth } from '@/context/auth-context';
-import { deleteRaceApi, getRacesApi } from '@/lib/api';
-import { parseDateLocal, type Race } from '@/lib/race-utils';
+import { ApiError, deleteRaceApi, getRacesApi, updateRaceApi } from '@/lib/api';
+import {
+  calculatePercentBack,
+  formatDateYYYYMMDD,
+  formatTime,
+  parseDateLocal,
+  type Race,
+} from '@/lib/race-utils';
 
 type SortKey = 'RaceDate' | 'RaceName' | 'RaceDistance' | 'PercentBack';
 type SortDirection = 'asc' | 'desc';
@@ -43,6 +56,17 @@ export default function RacesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+
+  // Edit modal state
+  const [editingRace, setEditingRace] = useState<Race | null>(null);
+  const [editRaceName, setEditRaceName] = useState('');
+  const [editRaceDate, setEditRaceDate] = useState('');
+  const [showEditDatePicker, setShowEditDatePicker] = useState(false);
+  const [editRaceDistance, setEditRaceDistance] = useState('');
+  const [editUserRaceTime, setEditUserRaceTime] = useState('');
+  const [editFirstPlaceTime, setEditFirstPlaceTime] = useState('');
+  const [editError, setEditError] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const fetchRaces = useCallback(
     async (isRefresh = false) => {
@@ -79,6 +103,114 @@ export default function RacesScreen() {
       }
       return { key, direction: key === 'RaceDate' ? 'desc' : 'asc' };
     });
+  };
+
+  const handleOpenEdit = (race: Race) => {
+    setEditingRace(race);
+    setEditRaceName(race.RaceName);
+    setEditRaceDate(race.RaceDate);
+    setShowEditDatePicker(false);
+    setEditRaceDistance(String(race.RaceDistance));
+    setEditUserRaceTime('');
+    setEditFirstPlaceTime('');
+    setEditError('');
+  };
+
+  const handleCloseEdit = () => {
+    if (savingEdit) return;
+    setEditingRace(null);
+    setShowEditDatePicker(false);
+    setEditError('');
+  };
+
+  const editPickerDate = useMemo(
+    () => parseDateLocal(editRaceDate) ?? new Date(),
+    [editRaceDate]
+  );
+
+  const recalculatedPercentBack = useMemo(
+    () => calculatePercentBack(editUserRaceTime, editFirstPlaceTime),
+    [editUserRaceTime, editFirstPlaceTime]
+  );
+
+  const handleEditDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    if (Platform.OS === 'android') {
+      setShowEditDatePicker(false);
+    }
+    if (event.type === 'set' && selectedDate) {
+      setEditRaceDate(formatDateYYYYMMDD(selectedDate));
+    }
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingRace || !token) return;
+    setEditError('');
+
+    const trimmedName = editRaceName.trim();
+    if (!trimmedName) {
+      setEditError('Please enter a race name.');
+      return;
+    }
+
+    const trimmedDate = editRaceDate.trim();
+    if (!trimmedDate || !parseDateLocal(trimmedDate)) {
+      setEditError('Please enter a valid race date (YYYY-MM-DD).');
+      return;
+    }
+
+    const parsedDistance = Number.parseFloat(editRaceDistance);
+    if (Number.isNaN(parsedDistance) || parsedDistance <= 0) {
+      setEditError('Please enter a valid race distance in km.');
+      return;
+    }
+
+    const hasUserTime = editUserRaceTime.trim() !== '';
+    const hasFirstPlaceTime = editFirstPlaceTime.trim() !== '';
+    let nextPercentBack = Number(editingRace.PercentBack);
+
+    if (hasUserTime || hasFirstPlaceTime) {
+      if (recalculatedPercentBack === null) {
+        setEditError(
+          'Please enter both valid race times (MM:SS or HH:MM:SS) to recalculate percent back.'
+        );
+        return;
+      }
+      nextPercentBack = recalculatedPercentBack;
+    }
+
+    setSavingEdit(true);
+    try {
+      const payload = {
+        raceName: trimmedName,
+        raceDate: trimmedDate,
+        raceDistance: parsedDistance,
+        percentBack: nextPercentBack,
+      };
+
+      const updated = await updateRaceApi(token, editingRace.ID, payload);
+      const nextRace: Race =
+        updated && updated.ID
+          ? updated
+          : {
+              ...editingRace,
+              RaceName: payload.raceName,
+              RaceDate: payload.raceDate,
+              RaceDistance: payload.raceDistance,
+              PercentBack: payload.percentBack,
+            };
+
+      setRaces((prev) => prev.map((r) => (r.ID === editingRace.ID ? nextRace : r)));
+      setEditingRace(null);
+      setShowEditDatePicker(false);
+    } catch (err) {
+      if (err instanceof ApiError && err.message) {
+        setEditError(err.message);
+      } else {
+        setEditError('Failed to update race');
+      }
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
   const handleDeleteConfirm = (race: Race) => {
@@ -162,26 +294,43 @@ export default function RacesScreen() {
             {item.RaceDate}  •  {item.RaceDistance} km
           </Text>
 
-          <Pressable
-            onPress={() => handleDeleteConfirm(item)}
-            disabled={isDeleting}
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.deleteButton,
-              {
-                borderColor: palette.danger,
-                opacity: isDeleting ? 0.5 : pressed ? 0.7 : 1,
-              },
-            ]}>
-            {isDeleting ? (
-              <ActivityIndicator size="small" color={palette.danger} />
-            ) : (
-              <>
-                <IconSymbol name="trash" size={16} color={palette.danger} />
-                <Text style={[styles.deleteText, { color: palette.danger }]}>Delete</Text>
-              </>
-            )}
-          </Pressable>
+          <View style={styles.actionButtons}>
+            <Pressable
+              onPress={() => handleOpenEdit(item)}
+              disabled={isDeleting}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.actionButton,
+                {
+                  borderColor: palette.primary,
+                  opacity: isDeleting ? 0.5 : pressed ? 0.7 : 1,
+                },
+              ]}>
+              <IconSymbol name="pencil" size={16} color={palette.primary} />
+              <Text style={[styles.actionText, { color: palette.primary }]}>Edit</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => handleDeleteConfirm(item)}
+              disabled={isDeleting}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.actionButton,
+                {
+                  borderColor: palette.danger,
+                  opacity: isDeleting ? 0.5 : pressed ? 0.7 : 1,
+                },
+              ]}>
+              {isDeleting ? (
+                <ActivityIndicator size="small" color={palette.danger} />
+              ) : (
+                <>
+                  <IconSymbol name="trash" size={16} color={palette.danger} />
+                  <Text style={[styles.actionText, { color: palette.danger }]}>Delete</Text>
+                </>
+              )}
+            </Pressable>
+          </View>
         </View>
       </Card>
     );
@@ -283,6 +432,161 @@ export default function RacesScreen() {
           }
         />
       )}
+
+      <Modal
+        visible={editingRace !== null}
+        animationType="slide"
+        transparent
+        onRequestClose={handleCloseEdit}>
+        <View style={styles.modalBackdrop}>
+          <KeyboardAvoidingView
+            style={styles.modalKeyboardWrapper}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <Card style={styles.modalCard}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: palette.text }]}>Edit Race</Text>
+                <Pressable onPress={handleCloseEdit} disabled={savingEdit} hitSlop={8}>
+                  <IconSymbol name="xmark.circle.fill" size={24} color={palette.mutedText} />
+                </Pressable>
+              </View>
+
+              <ScrollView
+                style={styles.modalScroll}
+                contentContainerStyle={styles.modalScrollContent}
+                keyboardShouldPersistTaps="handled">
+                <LabeledInput
+                  label="Race Name"
+                  value={editRaceName}
+                  onChangeText={setEditRaceName}
+                  placeholder="e.g. Birkie Skate"
+                />
+
+                {Platform.OS === 'web' ? (
+                  <LabeledInput
+                    label="Race Date"
+                    value={editRaceDate}
+                    onChangeText={setEditRaceDate}
+                    placeholder="YYYY-MM-DD"
+                  />
+                ) : (
+                  <View style={styles.fieldGroup}>
+                    <Text style={[styles.label, { color: palette.text }]}>Race Date</Text>
+                    <Pressable
+                      onPress={() => setShowEditDatePicker((prev) => !prev)}
+                      style={[
+                        styles.dateButton,
+                        {
+                          backgroundColor: palette.inputBackground,
+                          borderColor: palette.border,
+                        },
+                      ]}>
+                      <Text style={[styles.dateText, { color: palette.text }]}>{editRaceDate}</Text>
+                      <IconSymbol name="calendar" size={18} color={palette.mutedText} />
+                    </Pressable>
+
+                    {showEditDatePicker ? (
+                      <View style={styles.pickerContainer}>
+                        <DateTimePicker
+                          value={editPickerDate}
+                          mode="date"
+                          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                          onChange={handleEditDateChange}
+                        />
+                        {Platform.OS === 'ios' ? (
+                          <Pressable
+                            onPress={() => setShowEditDatePicker(false)}
+                            style={styles.doneButton}>
+                            <Text style={[styles.doneButtonText, { color: palette.primary }]}>
+                              Done
+                            </Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
+                )}
+
+                <LabeledInput
+                  label="Race Distance (km)"
+                  value={editRaceDistance}
+                  onChangeText={setEditRaceDistance}
+                  placeholder="e.g. 50"
+                  keyboardType="decimal-pad"
+                />
+
+                <View style={[styles.divider, { backgroundColor: palette.border }]} />
+
+                <Text style={[styles.sectionTitle, { color: palette.text }]}>
+                  Recalculate Percent Back (Optional)
+                </Text>
+                <Text style={[styles.sectionHint, { color: palette.mutedText }]}>
+                  Leave times blank to keep the current value, or enter both times to recalculate.
+                </Text>
+
+                <View
+                  style={[
+                    styles.previewBox,
+                    {
+                      backgroundColor: palette.background,
+                      borderColor: palette.border,
+                    },
+                  ]}>
+                  <Text style={[styles.previewLabel, { color: palette.mutedText }]}>
+                    {recalculatedPercentBack !== null
+                      ? 'New Percent Back'
+                      : 'Current Percent Back'}
+                  </Text>
+                  <Text style={[styles.previewValue, { color: palette.primary }]}>
+                    {recalculatedPercentBack !== null
+                      ? `${recalculatedPercentBack.toFixed(2)}%`
+                      : editingRace
+                        ? `${Number(editingRace.PercentBack).toFixed(2)}%`
+                        : ''}
+                  </Text>
+                </View>
+
+                <LabeledInput
+                  label="Your Race Time (MM:SS or HH:MM:SS)"
+                  value={editUserRaceTime}
+                  onChangeText={(value) => setEditUserRaceTime(formatTime(value))}
+                  placeholder="e.g. 2:45:12"
+                  keyboardType="number-pad"
+                />
+
+                <LabeledInput
+                  label="First Place Finisher Time (MM:SS or HH:MM:SS)"
+                  value={editFirstPlaceTime}
+                  onChangeText={(value) => setEditFirstPlaceTime(formatTime(value))}
+                  placeholder="e.g. 2:05:30"
+                  keyboardType="number-pad"
+                />
+
+                {editError ? (
+                  <Text style={[styles.editErrorText, { color: palette.danger }]}>{editError}</Text>
+                ) : null}
+              </ScrollView>
+
+              <View style={styles.modalActions}>
+                <View style={styles.modalActionItem}>
+                  <PrimaryButton
+                    title="Cancel"
+                    variant="outline"
+                    onPress={handleCloseEdit}
+                    disabled={savingEdit}
+                  />
+                </View>
+                <View style={styles.modalActionItem}>
+                  <PrimaryButton
+                    title="Save"
+                    onPress={() => void handleSaveEdit()}
+                    loading={savingEdit}
+                  />
+                </View>
+              </View>
+            </Card>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
     </SkiBackground>
   );
 }
@@ -372,14 +676,21 @@ const styles = StyleSheet.create({
   },
   raceMetaRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
   metaText: {
     fontSize: 14,
+    flexShrink: 1,
   },
-  deleteButton: {
+  actionButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -388,7 +699,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     paddingHorizontal: 10,
   },
-  deleteText: {
+  actionText: {
     fontSize: 13,
     fontWeight: '600',
   },
@@ -405,5 +716,110 @@ const styles = StyleSheet.create({
   emptySubtitle: {
     fontSize: 14,
     textAlign: 'center',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  modalKeyboardWrapper: {
+    width: '100%',
+    maxHeight: '90%',
+  },
+  modalCard: {
+    maxHeight: '100%',
+    padding: 18,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  modalScroll: {
+    flexGrow: 0,
+  },
+  modalScrollContent: {
+    paddingBottom: 6,
+  },
+  fieldGroup: {
+    marginBottom: 14,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  dateButton: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dateText: {
+    fontSize: 16,
+  },
+  pickerContainer: {
+    marginTop: 8,
+  },
+  doneButton: {
+    alignSelf: 'flex-end',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  doneButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 12,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  sectionHint: {
+    fontSize: 13,
+    marginBottom: 10,
+  },
+  previewBox: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  previewLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  previewValue: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  editErrorText: {
+    fontSize: 14,
+    marginBottom: 6,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+  modalActionItem: {
+    flex: 1,
   },
 });

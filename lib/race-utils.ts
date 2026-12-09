@@ -13,6 +13,13 @@ export interface CreateRacePayload {
   percentBack: number;
 }
 
+export interface UpdateRacePayload {
+  raceName: string;
+  raceDate: string;
+  raceDistance: number;
+  percentBack: number;
+}
+
 export interface RaceChartPoint extends Race {
   Trend: number;
 }
