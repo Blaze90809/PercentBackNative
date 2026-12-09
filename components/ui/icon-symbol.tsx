@@ -27,6 +27,7 @@ const MAPPING = {
   'person.crop.circle': 'account-circle',
   'doc.text': 'description',
   trash: 'delete-outline',
+  pencil: 'edit',
   magnifyingglass: 'search',
   calendar: 'calendar-today',
   'arrow.up': 'arrow-upward',

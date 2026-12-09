@@ -1,4 +1,4 @@
-import { CreateRacePayload, Race } from './race-utils';
+import { CreateRacePayload, Race, UpdateRacePayload } from './race-utils';
 
 export const API_BASE_URL = (
   process.env.EXPO_PUBLIC_API_URL || 'https://nordicracetrack.com'
@@ -23,7 +23,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   token?: string | null;
   notifyOnUnauthorized?: boolean;
@@ -121,6 +121,18 @@ export async function deleteRaceApi(token: string, id: string): Promise<void> {
   await request(`/api/races/delete/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     token,
+  });
+}
+
+export async function updateRaceApi(
+  token: string,
+  id: string,
+  payload: UpdateRacePayload
+): Promise<Race> {
+  return request<Race>(`/api/races/update/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    token,
+    body: payload,
   });
 }
 
