@@ -5,9 +5,11 @@ import {
   buildChartDataWithTrend,
   calculatePercentBack,
   formatDateYYYYMMDD,
+  formatDurationSeconds,
   formatTime,
   getSeason,
   getUniqueSeasons,
+  isUserTimeFasterThanWinner,
   parseTimeToSeconds,
   validateEmail,
   type Race,
@@ -32,8 +34,21 @@ describe('race-utils', () => {
   it('calculates percent back accurately and handles invalid inputs', () => {
     assert.equal(calculatePercentBack('11:00', '10:00'), 10);
     assert.equal(calculatePercentBack('10:00', '10:00'), 0);
+    assert.equal(calculatePercentBack('09:30', '10:00'), null);
     assert.equal(calculatePercentBack('', '10:00'), null);
     assert.equal(calculatePercentBack('10:00', '00:00'), null);
+  });
+
+  it('detects when user time is faster than winner and formats durations', () => {
+    assert.equal(isUserTimeFasterThanWinner('09:30', '10:00'), true);
+    assert.equal(isUserTimeFasterThanWinner('10:00', '10:00'), false);
+    assert.equal(isUserTimeFasterThanWinner('10:30', '10:00'), false);
+    assert.equal(isUserTimeFasterThanWinner('', '10:00'), false);
+
+    assert.equal(formatDurationSeconds(0), '0:00');
+    assert.equal(formatDurationSeconds(65), '1:05');
+    assert.equal(formatDurationSeconds(2382), '39:42');
+    assert.equal(formatDurationSeconds(3665), '1:01:05');
   });
 
   it('assigns Nordic ski seasons with July rollover without UTC drift', () => {

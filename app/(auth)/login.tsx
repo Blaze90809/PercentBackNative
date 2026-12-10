@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
 import {
@@ -18,6 +18,7 @@ import { ApiError, PRIVACY_POLICY_URL } from '@/lib/api';
 
 export default function LoginScreen() {
   const palette = usePalette();
+  const router = useRouter();
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -103,6 +104,21 @@ export default function LoginScreen() {
             </Link>
           </View>
 
+          <View style={styles.dividerRow}>
+            <View style={[styles.dividerLine, { backgroundColor: palette.border }]} />
+            <Text style={[styles.dividerText, { color: palette.mutedText }]}>or</Text>
+            <View style={[styles.dividerLine, { backgroundColor: palette.border }]} />
+          </View>
+
+          <PrimaryButton
+            title="Calculate a Race"
+            variant="outline"
+            onPress={() => router.push('/calculator')}
+          />
+          <Text style={[styles.calculatorHint, { color: palette.mutedText }]}>
+            No account required
+          </Text>
+
           <Pressable
             onPress={() => void WebBrowser.openBrowserAsync(PRIVACY_POLICY_URL)}
             hitSlop={8}
@@ -158,6 +174,26 @@ const styles = StyleSheet.create({
   linkText: {
     fontSize: 14,
     fontWeight: '500',
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 18,
+    marginBottom: 14,
+  },
+  dividerLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+  },
+  dividerText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  calculatorHint: {
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 6,
   },
   privacyLinkWrapper: {
     marginTop: 14,
