@@ -28,6 +28,7 @@ import {
   calculatePercentBack,
   formatDateYYYYMMDD,
   formatTime,
+  isUserTimeFasterThanWinner,
   parseDateLocal,
   type Race,
 } from '@/lib/race-utils';
@@ -133,6 +134,11 @@ export default function RacesScreen() {
     [editUserRaceTime, editFirstPlaceTime]
   );
 
+  const editFasterThanWinner = useMemo(
+    () => isUserTimeFasterThanWinner(editUserRaceTime, editFirstPlaceTime),
+    [editUserRaceTime, editFirstPlaceTime]
+  );
+
   const handleEditDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
     if (Platform.OS === 'android') {
       setShowEditDatePicker(false);
@@ -169,6 +175,10 @@ export default function RacesScreen() {
     let nextPercentBack = Number(editingRace.PercentBack);
 
     if (hasUserTime || hasFirstPlaceTime) {
+      if (isUserTimeFasterThanWinner(editUserRaceTime, editFirstPlaceTime)) {
+        setEditError("Your race time cannot be faster than the first place finisher's time.");
+        return;
+      }
       if (recalculatedPercentBack === null) {
         setEditError(
           'Please enter both valid race times (MM:SS or HH:MM:SS) to recalculate percent back.'
@@ -563,6 +573,10 @@ export default function RacesScreen() {
 
                 {editError ? (
                   <Text style={[styles.editErrorText, { color: palette.danger }]}>{editError}</Text>
+                ) : editFasterThanWinner ? (
+                  <Text style={[styles.editErrorText, { color: palette.danger }]}>
+                    Your race time cannot be faster than the first place finisher&apos;s time.
+                  </Text>
                 ) : null}
               </ScrollView>
 

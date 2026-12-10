@@ -68,8 +68,41 @@ export function parseTimeToSeconds(timeString: string): number {
 }
 
 /**
+ * Returns true when both times are valid positive durations and the user's time
+ * is strictly faster than the first-place finisher's time (which is impossible).
+ */
+export function isUserTimeFasterThanWinner(
+  userRaceTime: string,
+  firstPlaceTime: string
+): boolean {
+  const userTimeSeconds = parseTimeToSeconds(userRaceTime);
+  const firstPlaceTimeSeconds = parseTimeToSeconds(firstPlaceTime);
+  return (
+    userTimeSeconds > 0 &&
+    firstPlaceTimeSeconds > 0 &&
+    userTimeSeconds < firstPlaceTimeSeconds
+  );
+}
+
+/**
+ * Formats a non-negative duration in seconds as M:SS or H:MM:SS.
+ */
+export function formatDurationSeconds(totalSeconds: number): string {
+  const safeSeconds = Math.max(0, Math.round(totalSeconds));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const seconds = safeSeconds % 60;
+  const ss = String(seconds).padStart(2, '0');
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${ss}`;
+  }
+  return `${minutes}:${ss}`;
+}
+
+/**
  * Computes percent back relative to the first-place finisher time.
- * Returns null if either time is missing or invalid.
+ * Returns null if either time is missing, invalid, or if the user's time
+ * is faster than the first-place finisher's time.
  */
 export function calculatePercentBack(
   userRaceTime: string,
@@ -78,7 +111,11 @@ export function calculatePercentBack(
   const userTimeSeconds = parseTimeToSeconds(userRaceTime);
   const firstPlaceTimeSeconds = parseTimeToSeconds(firstPlaceTime);
 
-  if (userTimeSeconds > 0 && firstPlaceTimeSeconds > 0) {
+  if (
+    userTimeSeconds > 0 &&
+    firstPlaceTimeSeconds > 0 &&
+    userTimeSeconds >= firstPlaceTimeSeconds
+  ) {
     return ((userTimeSeconds - firstPlaceTimeSeconds) / firstPlaceTimeSeconds) * 100;
   }
   return null;

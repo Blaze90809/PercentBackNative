@@ -21,6 +21,7 @@ import {
   calculatePercentBack,
   formatDateYYYYMMDD,
   formatTime,
+  isUserTimeFasterThanWinner,
   parseDateLocal,
 } from '@/lib/race-utils';
 
@@ -40,6 +41,11 @@ export default function RaceInputScreen() {
 
   const previewPercentBack = useMemo(
     () => calculatePercentBack(userRaceTime, firstPlaceTime),
+    [userRaceTime, firstPlaceTime]
+  );
+
+  const fasterThanWinner = useMemo(
+    () => isUserTimeFasterThanWinner(userRaceTime, firstPlaceTime),
     [userRaceTime, firstPlaceTime]
   );
 
@@ -71,6 +77,11 @@ export default function RaceInputScreen() {
     const parsedDistance = Number.parseFloat(raceDistance);
     if (Number.isNaN(parsedDistance) || parsedDistance <= 0) {
       setError('Please enter a valid race distance in km.');
+      return;
+    }
+
+    if (isUserTimeFasterThanWinner(userRaceTime, firstPlaceTime)) {
+      setError("Your race time cannot be faster than the first place finisher's time.");
       return;
     }
 
@@ -216,6 +227,10 @@ export default function RaceInputScreen() {
                 {previewPercentBack.toFixed(2)}%
               </Text>
             </View>
+          ) : fasterThanWinner && !error ? (
+            <Text style={[styles.feedbackText, { color: palette.danger }]}>
+              Your race time cannot be faster than the first place finisher&apos;s time.
+            </Text>
           ) : null}
 
           {error ? (
